@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Ваш персональный холодильник онлайн">
+    <title>Главная — ТунХрум</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='tunhrum.css') }}">
+    <script src="{{ url_for('static', filename='navigation.js') }}" defer></script>
+</head>
+<body class="app-shell">
+<div class="app-layout">
+    <aside class="app-sidebar">
+        <a class="brand" href="{{ url_for('home') }}"><span class="brand-mark">T</span><span>ТунХрум</span></a>
+        <nav class="app-nav" aria-label="Основная навигация">
+            <a class="active" href="{{ url_for('home') }}"><svg viewBox="0 0 24 24"><path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10M9 20v-6h6v6"/></svg><span>Главная</span></a>
+            <a href="{{ url_for('recipes_page') }}"><svg viewBox="0 0 24 24"><path d="M7 3h10v18H7z"/><path d="M10 7h4M10 11h4M10 15h4"/></svg><span>Рецепты</span></a>
+            <a href="{{ url_for('what_to_cook') }}"><svg viewBox="0 0 24 24"><path d="M4 20h16M6 17c0-5 3-9 6-12 3 3 6 7 6 12"/><path d="M12 5v12"/></svg><span>Что приготовить</span></a>
+            <a href="#fridge-storage"><svg viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="3"/><path d="M4 10h16M15 6v1M15 13v3"/></svg><span>Продукты</span></a>
+            <a href="{{ url_for('analytics') }}"><svg viewBox="0 0 24 24"><path d="M4 19V8M10 19V5M16 19v-7M22 19H2"/></svg><span>План питания</span></a>
+            <a href="#shopping"><svg viewBox="0 0 24 24"><path d="M3 5h2l2 10h10l2-7H6"/><circle cx="9" cy="19" r="1"/><circle cx="17" cy="19" r="1"/></svg><span>Покупки</span></a>
+            <a href="#inventory"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 9h18M8 9v11"/></svg><span>Инвентарь</span></a>
+        </nav>
+        <div class="sidebar-account" id="account">
+            <span class="account-avatar">{{ session.get('user_email', '')[:1]|upper }}</span>
+            <div><strong>Аккаунт</strong><small>{{ session.get('user_email') }}</small></div>
+            <form action="{{ url_for('logout') }}" method="post">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button class="icon-button" type="submit" aria-label="Выйти" title="Выйти">
+                    <svg viewBox="0 0 24 24"><path d="M10 4H4v16h6M14 8l4 4-4 4M18 12H9"/></svg>
+                </button>
+            </form>
+        </div>
+    </aside>
+
+    <main class="app-main">
+        {% for category, message in get_flashed_messages(with_categories=true) %}<p class="flash {{ category }}">{{ message }}</p>{% endfor %}
+
+        <header class="page-header">
+            <div>
+                <p class="eyebrow">Мой дом</p>
+                <h1>Холодильник</h1>
+                <p>Следите за запасами и сроками хранения.</p>
+            </div>
+            <div class="header-actions">
+                <form method="GET" action="{{ url_for('home') }}" class="search-box">
+                    <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="m16 16 4 4"/></svg>
+                    <input type="search" name="q" placeholder="Поиск продуктов" value="{{ request.args.get('q', '') }}">
+                </form>
+                <a class="primary-action" href="#add-product"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Добавить продукт</a>
+            </div>
+        </header>
+
+        <section class="dashboard-grid">
+            <article class="stat-card stat-green">
+                <div class="stat-icon"><svg viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="3"/><path d="M4 10h16M15 6v1M15 13v3"/></svg></div>
+                <div><span>Всего продуктов</span><strong>{{ products|length }}</strong></div>
+            </article>
+            <article class="stat-card stat-peach">
+                <div class="stat-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div>
+                <div><span>Скоро истечёт</span><strong>{% set ns = namespace(count=0) %}{% for p in products %}{% if p.ostalos is not none and 0 <= p.ostalos <= 3 %}{% set ns.count = ns.count + 1 %}{% endif %}{% endfor %}{{ ns.count }}</strong></div>
+            </article>
+            <article class="stat-card stat-blue">
+                <div class="stat-icon"><svg viewBox="0 0 24 24"><path d="M3 5h18M7 9v10M17 9v10M5 19h14"/></svg></div>
+                <div><span>Список покупок</span><strong>{{ shopping_items|length }}</strong></div>
+            </article>
+        </section>
+
+        <section class="storage-grid" id="fridge-storage">
+            <span class="nav-anchor" id="inventory" aria-hidden="true"></span>
+            {% for title, items in [('Холодильник', holodil), ('Шкаф', shkaf), ('Морозилка', morozilka)] %}
+            <article class="storage-card">
+                <header><h2>{{ title }}</h2><span>{{ items|length }}</span></header>
+                {% if items %}
+                <div class="product-list">
+                    {% for product in items %}
+                    <div class="product-item {% if product['ostalos'] is none %}unknown{% elif product['ostalos'] > 3 %}fresh{% elif product['ostalos'] >= 0 %}warning{% else %}expired{% endif %}">
+                        <div class="product-main">
+                            <span class="product-dot"></span>
+                            <div><strong>{{ product['nazvanie'] }}</strong><small>{{ product['kolichestvo'] }} {{ product['meraizmerenia'] }}</small></div>
+                        </div>
+                        <p>{% if product['ostalos'] is none %}Срок не указан{% elif product['ostalos'] > 3 %}Осталось {{ product['ostalos'] }} дн.{% elif product['ostalos'] >= 1 %}Осталось {{ product['ostalos'] }} дн.{% elif product['ostalos'] == 0 %}Последний день{% else %}Просрочено {{ product['ostalos']|abs }} дн.{% endif %}</p>
+                        <div class="product-actions">
+                            <a href="{{ url_for('edit', product_id=product['id']) }}" class="icon-button" aria-label="Изменить" title="Изменить"><svg viewBox="0 0 24 24"><path d="m4 20 4-1 11-11-3-3L5 16l-1 4Z"/><path d="m14 7 3 3"/></svg></a>
+                            <form action="{{ url_for('delete', product_id=product['id']) }}" method="post">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="icon-button danger" aria-label="Удалить" title="Удалить"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M8 7l1 13h6l1-13"/></svg></button>
+                            </form>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}<p class="empty-state">Пока пусто</p>{% endif %}
+            </article>
+            {% endfor %}
+        </section>
+
+        <section class="dashboard-bottom">
+            <article class="shopping-section" id="shopping">
+                <header class="section-header"><div><p class="eyebrow">Список</p><h2>Покупки</h2></div><span>{{ shopping_items|length }}</span></header>
+                <form method="POST" action="{{ url_for('add_shopping') }}" class="shopping-form">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="text" name="name" placeholder="Что добавить?" required>
+                    <input type="number" name="quantity" value="1" min="0.01" step="any" aria-label="Количество" required>
+                    <input type="text" name="unit" placeholder="шт." aria-label="Единица">
+                    <button type="submit" class="icon-button primary" aria-label="Добавить"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+                </form>
+                <div class="shopping-items">
+                    {% for item in shopping_items %}
+                    <div class="shopping-item {% if item['is_done'] %}completed{% endif %}">
+                        <form method="POST" action="{{ url_for('toggle_shopping', item_id=item['id']) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" class="check-button" aria-label="Отметить покупку"><span>{% if item['is_done'] %}<svg viewBox="0 0 24 24"><path d="m5 12 4 4 10-10"/></svg>{% endif %}</span></button></form>
+                        <div><strong>{{ item['name'] }}</strong><small>{{ item['quantity'] }} {{ item['unit'] }}</small></div>
+                        <form method="POST" action="{{ url_for('delete_shopping', item_id=item['id']) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" class="icon-button danger" aria-label="Удалить"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M8 7l1 13h6l1-13"/></svg></button></form>
+                    </div>
+                    {% else %}<p class="empty-state">Список пока пуст</p>{% endfor %}
+                </div>
+            </article>
+
+            <article class="quick-recipes">
+                <header class="section-header"><div><p class="eyebrow">Рецепты</p><h2>Недавно добавленные</h2></div><a href="{{ url_for('recipes_page') }}">Все рецепты</a></header>
+                <div class="recipe-preview-list">
+                    {% for recipe in recipes[:4] %}
+                    <div class="recipe-preview"><div class="recipe-preview-icon"><svg viewBox="0 0 24 24"><path d="M8 3v5M12 3v5M16 3v5M6 8h12v3a6 6 0 0 1-12 0V8ZM12 17v4"/></svg></div><div><strong>{{ recipe['name'] }}</strong><small>{{ recipe['category'] or 'Другое' }}</small></div></div>
+                    {% else %}<p class="empty-state">Рецептов пока нет</p>{% endfor %}
+                </div>
+            </article>
+        </section>
+
+        <section class="form-card" id="add-product">
+            <header class="section-header"><div><p class="eyebrow">Инвентарь</p><h2>Добавить продукт</h2></div></header>
+            <form method="post" class="product-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div><label for="food">Продукт</label><input type="text" id="food" name="food" placeholder="Например, молоко" required></div>
+                <div><label for="kategoria">Категория</label><select id="kategoria" name="kategoria" required><option value="" selected disabled>Выберите категорию</option><option value="__add_new__">Добавить новую</option>{% for value in ['Молочные продукты','Овощи','Фрукты','Полуфабрикаты','Сладкое','Бакалея','Мясо','Рыба','Напитки','Готовое'] %}<option value="{{ value }}">{{ value }}</option>{% endfor %}{% for category in categories %}<option value="{{ category['name'] }}">{{ category['name'] }}</option>{% endfor %}</select></div>
+                <div><label for="kolvo">Количество</label><input type="number" id="kolvo" name="kolvo" step="any" min="0.01" required></div>
+                <div><label for="meraizmerenia">Единица измерения</label><select id="meraizmerenia" name="meraizmerenia"><option value="kg">Килограмм</option><option value="gramm">Грамм</option><option value="parts">Штуки</option><option value="litrs">Литры</option><option value="ml">Миллилитры</option><option value="else">Другое</option></select></div>
+                <div><label for="storage">Место хранения</label><select id="storage" name="storage"><option value="Холодильник">Холодильник</option><option value="Шкаф">Шкаф</option><option value="Морозилка">Морозилка</option></select></div>
+                <div><label for="data0">Дата изготовления</label><input type="date" id="data0" name="data0"></div>
+                <div><label for="data">Срок годности до</label><input type="date" id="data" name="data"></div>
+                <button type="submit" class="primary-action">Добавить продукт</button>
+            </form>
+        </section>
+    </main>
+</div>
+<nav class="mobile-nav" aria-label="Мобильная навигация">
+    <a class="active" href="{{ url_for('home') }}"><svg viewBox="0 0 24 24"><path d="M3 11 12 4l9 7M5 10v10h14V10"/></svg><span>Главная</span></a>
+    <a href="{{ url_for('recipes_page') }}"><svg viewBox="0 0 24 24"><path d="M7 3h10v18H7zM10 7h4M10 11h4"/></svg><span>Рецепты</span></a>
+    <a href="{{ url_for('what_to_cook') }}"><svg viewBox="0 0 24 24"><path d="M4 20h16M6 17c0-5 3-9 6-12 3 3 6 7 6 12"/></svg><span>Подбор</span></a>
+    <a href="{{ url_for('analytics') }}"><svg viewBox="0 0 24 24"><path d="M4 19V8M10 19V5M16 19v-7M22 19H2"/></svg><span>План</span></a>
+    <a href="#shopping"><svg viewBox="0 0 24 24"><path d="M3 5h2l2 10h10l2-7H6"/></svg><span>Покупки</span></a>
+</nav>
+<script>
+document.getElementById('kategoria').addEventListener('change', function() {
+    if (this.value === '__add_new__') {
+        const name = prompt('Введите название новой категории:');
+        if (name && name.trim()) {
+            const form = document.createElement('form');
+            form.method = 'POST';
+            form.action = '{{ url_for("add_category") }}';
+            const csrf = document.createElement('input');
+            csrf.type = 'hidden'; csrf.name = 'csrf_token'; csrf.value = '{{ csrf_token() }}';
+            const input = document.createElement('input');
+            input.name = 'category_name'; input.value = name.trim();
+            form.appendChild(csrf); form.appendChild(input); document.body.appendChild(form); form.submit();
+        } else { this.value = ''; }
+    }
+});
+</script>
+</body>
+</html>

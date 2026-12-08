@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{ recipe['title'] }} — ТунХрум</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='tunhrum.css') }}">
+    <script src="{{ url_for('static', filename='navigation.js') }}" defer></script>
+</head>
+<body class="app-shell">
+<div class="app-layout">
+    <aside class="app-sidebar">
+        <a class="brand" href="{{ url_for('home') }}"><span class="brand-mark">T</span><span>ТунХрум</span></a>
+        <nav class="app-nav" aria-label="Основная навигация">
+            <a href="{{ url_for('home') }}"><svg viewBox="0 0 24 24"><path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10M9 20v-6h6v6"/></svg><span>Главная</span></a>
+            <a class="active" href="{{ url_for('recipes_page') }}"><svg viewBox="0 0 24 24"><path d="M7 3h10v18H7z"/><path d="M10 7h4M10 11h4M10 15h4"/></svg><span>Рецепты</span></a>
+            <a href="{{ url_for('home') }}#fridge-storage"><svg viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="3"/><path d="M4 10h16M15 6v1M15 13v3"/></svg><span>Продукты</span></a>
+            <a href="{{ url_for('what_to_cook') }}"><svg viewBox="0 0 24 24"><path d="M4 20h16M6 17c0-5 3-9 6-12 3 3 6 7 6 12"/><path d="M12 5v12"/></svg><span>Что приготовить</span></a>
+            <a href="{{ url_for('analytics') }}"><svg viewBox="0 0 24 24"><path d="M4 19V8M10 19V5M16 19v-7M22 19H2"/></svg><span>План питания</span></a>
+            <a href="{{ url_for('home') }}#shopping"><svg viewBox="0 0 24 24"><path d="M3 5h2l2 10h10l2-7H6"/></svg><span>Покупки</span></a>
+        </nav>
+        <div class="sidebar-account">
+            <span class="account-avatar">{{ session.get('user_email', '')[:1]|upper }}</span>
+            <div><strong>Аккаунт</strong><small>{{ session.get('user_email') }}</small></div>
+            <form action="{{ url_for('logout') }}" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="icon-button" type="submit" aria-label="Выйти"><svg viewBox="0 0 24 24"><path d="M10 4H4v16h6M14 8l4 4-4 4M18 12H9"/></svg></button></form>
+        </div>
+    </aside>
+
+    <main class="app-main recipe-detail-page">
+        {% for category, message in get_flashed_messages(with_categories=true) %}<p class="flash {{ category }}">{{ message }}</p>{% endfor %}
+        <p class="detail-back"><a href="{{ url_for('what_to_cook', product_ids=selected_product_ids|list, manual=manual_names) }}">← К подбору рецептов</a></p>
+        <header class="recipe-detail-header">
+            <div><p class="eyebrow">Подробный рецепт</p><h1>{{ recipe['title'] }}</h1><p>{{ recipe['description'] or 'Состав и способ приготовления из базы рецептов.' }}</p></div>
+            <div class="recipe-detail-badges"><span>{{ recipe['category'] }}</span><span>{% if recipe['time_minutes'] %}{{ recipe['time_minutes'] }} минут{% else %}Время не указано{% endif %}</span></div>
+        </header>
+
+        <section class="recipe-detail-layout">
+            <div class="recipe-detail-main">
+                <article class="detail-panel">
+                    <header class="section-header"><div><p class="eyebrow">Сопоставление</p><h2>Что есть в холодильнике</h2></div><strong class="detail-match">{{ recipe['match_percent'] }}%</strong></header>
+                    <p class="detail-match-caption">Найдено {{ recipe['present_count'] }} из {{ recipe['total_count'] }} необходимых ингредиентов по названию. Количество подтверждено для {{ recipe['verified_count'] }}.</p>
+                    <progress class="detail-progress" max="100" value="{{ recipe['match_percent'] }}">{{ recipe['match_percent'] }}%</progress>
+                    {% if recipe['can_cook_now'] %}
+                    <p class="detail-ready">Все необходимые ингредиенты и их количество подтверждены.</p>
+                    {% elif recipe['uncertain_items'] %}
+                    <p class="detail-caution">Для некоторых продуктов количество или единицу измерения нужно проверить вручную.</p>
+                    {% endif %}
+                </article>
+
+                <article class="detail-panel">
+                    <header class="section-header"><div><p class="eyebrow">Состав</p><h2>Ингредиенты</h2></div></header>
+                    <ul class="ingredient-status-list">
+                        {% for item in recipe['available_items'] %}
+                        <li class="ingredient-status available"><span class="ingredient-status-mark" aria-hidden="true"></span><div><strong>{{ item['name'] }}</strong><small>{{ item['quantity'] }} {{ item['unit'] }} · количество совпадает</small></div><span>Есть</span></li>
+                        {% endfor %}
+                        {% for item in recipe['missing_items'] %}
+                        <li class="ingredient-status missing"><span class="ingredient-status-mark" aria-hidden="true"></span><div><strong>{{ item['name'] }}</strong><small>{% if item['reason'] == 'insufficient' %}Не хватает {{ item['shortage'] }} {{ item['unit'] }}; есть {{ item['available'] }}{% elif item['reason'] == 'unit_mismatch' %}Единица измерения не совпадает с рецептом{% elif item['shortage'] is not none %}Нужно {{ item['shortage'] }} {{ item['unit'] }}{% else %}Количество не указано в источнике{% endif %}</small></div><span>Не хватает</span></li>
+                        {% endfor %}
+                        {% for item in recipe['uncertain_items'] %}
+                        <li class="ingredient-status uncertain"><span class="ingredient-status-mark" aria-hidden="true"></span><div><strong>{{ item['name'] }}</strong><small>{% if item['reason'] == 'quantity_unknown' %}Количество продукта в холодильнике или рецепте неизвестно{% else %}Единица измерения не поддерживается для точной проверки{% endif %}</small></div><span>Проверить</span></li>
+                        {% endfor %}
+                        {% for item in recipe['optional_items'] %}
+                        <li class="ingredient-status optional"><span class="ingredient-status-mark" aria-hidden="true"></span><div><strong>{{ item['name'] }}</strong><small>{{ item['raw'] }}</small></div><span>По желанию</span></li>
+                        {% endfor %}
+                    </ul>
+                    {% if not recipe['ingredient_data'] %}<p class="empty-state">Ингредиенты для этого рецепта не удалось распознать.</p>{% endif %}
+                </article>
+
+                <article class="detail-panel">
+                    <header class="section-header"><div><p class="eyebrow">Приготовление</p><h2>Инструкция</h2></div></header>
+                    {% if recipe['instructions'] %}
+                    <ol class="recipe-instructions-list">{% for instruction in recipe['instructions'] %}<li>{{ instruction }}</li>{% endfor %}</ol>
+                    {% elif recipe['description'] %}
+                    <p class="recipe-detail-description">{{ recipe['description'] }}</p>
+                    {% else %}
+                    <p class="empty-state">Инструкция в источнике не указана.</p>
+                    {% endif %}
+                </article>
+            </div>
+
+            <aside class="recipe-detail-actions">
+                {% if recipe['missing_items'] %}
+                <section class="detail-panel detail-action-panel">
+                    <p class="eyebrow">Список покупок</p><h2>Добавить недостающее</h2>
+                    <p>Позиции, которых не хватает, будут добавлены в твой список без повторов.</p>
+                    <form method="post" action="{{ url_for('add_recipe_missing_to_shopping', source=recipe['source'], recipe_id=recipe['id']) }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        {% for product_id in selected_product_ids %}<input type="hidden" name="product_ids" value="{{ product_id }}">{% endfor %}
+                        {% for name in manual_names %}<input type="hidden" name="manual_products" value="{{ name }}">{% endfor %}
+                        <button class="primary-action" type="submit">Добавить в покупки</button>
+                    </form>
+                </section>
+                {% endif %}
+                <section class="detail-panel detail-action-panel">
+                    <p class="eyebrow">Планирование</p><h2>Запланировать блюдо</h2>
+                    <form method="post" action="{{ url_for('add_recipe_to_meal_plan', source=recipe['source'], recipe_id=recipe['id']) }}" class="meal-plan-form">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <label><span>Дата</span><input type="date" name="planned_for" min="{{ planned_for }}" value="{{ planned_for }}" required></label>
+                        <label><span>Приём пищи</span>
+                            <select name="meal_type" required>
+                                <option value="breakfast">Завтрак</option>
+                                <option value="lunch">Обед</option>
+                                <option value="dinner">Ужин</option>
+                                <option value="snack">Перекус</option>
+                            </select>
+                        </label>
+                        <button class="primary-action" type="submit">Добавить в план</button>
+                    </form>
+                </section>
+            </aside>
+        </section>
+    </main>
+</div>
+<nav class="mobile-nav" aria-label="Мобильная навигация">
+    <a href="{{ url_for('home') }}"><svg viewBox="0 0 24 24"><path d="M3 11 12 4l9 7M5 10v10h14V10"/></svg><span>Главная</span></a>
+    <a class="active" href="{{ url_for('recipes_page') }}"><svg viewBox="0 0 24 24"><path d="M7 3h10v18H7zM10 7h4M10 11h4"/></svg><span>Рецепты</span></a>
+    <a href="{{ url_for('what_to_cook') }}"><svg viewBox="0 0 24 24"><path d="M4 20h16M6 17c0-5 3-9 6-12 3 3 6 7 6 12"/></svg><span>Подбор</span></a>
+    <a href="{{ url_for('analytics') }}"><svg viewBox="0 0 24 24"><path d="M4 19V8M10 19V5M16 19v-7M22 19H2"/></svg><span>План</span></a>
+</nav>
+</body>
+</html>

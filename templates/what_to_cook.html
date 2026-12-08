@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Что приготовить — ТунХрум</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='tunhrum.css') }}">
+    <script src="{{ url_for('static', filename='navigation.js') }}" defer></script>
+</head>
+<body class="app-shell">
+<div class="app-layout">
+    <aside class="app-sidebar">
+        <a class="brand" href="{{ url_for('home') }}"><span class="brand-mark">T</span><span>ТунХрум</span></a>
+        <nav class="app-nav" aria-label="Основная навигация">
+            <a href="{{ url_for('home') }}"><svg viewBox="0 0 24 24"><path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10M9 20v-6h6v6"/></svg><span>Главная</span></a>
+            <a href="{{ url_for('recipes_page') }}"><svg viewBox="0 0 24 24"><path d="M7 3h10v18H7z"/><path d="M10 7h4M10 11h4M10 15h4"/></svg><span>Рецепты</span></a>
+            <a href="{{ url_for('home') }}#fridge-storage"><svg viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="3"/><path d="M4 10h16M15 6v1M15 13v3"/></svg><span>Продукты</span></a>
+            <a class="active" href="{{ url_for('what_to_cook') }}"><svg viewBox="0 0 24 24"><path d="M4 20h16M6 17c0-5 3-9 6-12 3 3 6 7 6 12"/><path d="M12 5v12"/></svg><span>Что приготовить</span></a>
+            <a href="{{ url_for('analytics') }}"><svg viewBox="0 0 24 24"><path d="M4 19V8M10 19V5M16 19v-7M22 19H2"/></svg><span>План питания</span></a>
+            <a href="{{ url_for('home') }}#shopping"><svg viewBox="0 0 24 24"><path d="M3 5h2l2 10h10l2-7H6"/></svg><span>Покупки</span></a>
+        </nav>
+        <div class="sidebar-account">
+            <span class="account-avatar">{{ session.get('user_email', '')[:1]|upper }}</span>
+            <div><strong>Аккаунт</strong><small>{{ session.get('user_email') }}</small></div>
+            <form action="{{ url_for('logout') }}" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="icon-button" type="submit" aria-label="Выйти"><svg viewBox="0 0 24 24"><path d="M10 4H4v16h6M14 8l4 4-4 4M18 12H9"/></svg></button></form>
+        </div>
+    </aside>
+
+    <main class="app-main cook-page">
+        {% for category, message in get_flashed_messages(with_categories=true) %}<p class="flash {{ category }}">{{ message }}</p>{% endfor %}
+        <header class="page-header">
+            <div><p class="eyebrow">Подбор по запасам</p><h1>Что приготовить?</h1><p>Сопоставляем ингредиенты рецептов с продуктами в твоём холодильнике.</p></div>
+            <a class="secondary-action" href="{{ url_for('recipes_page') }}">Открыть все рецепты</a>
+        </header>
+
+        <form method="post" class="cook-filters">
+            <section class="cook-ingredients-panel">
+                <header class="section-header">
+                    <div><p class="eyebrow">Мои продукты</p><h2>Что есть под рукой</h2></div>
+                    <span>{{ inventory|selectattr('selectable')|list|length }}</span>
+                </header>
+                {% if inventory %}
+                <div class="cook-product-grid">
+                    {% for product in inventory %}
+                    <label class="cook-product{% if not product['selectable'] %} is-unavailable{% endif %}">
+                        <input type="checkbox" name="product_ids" value="{{ product['id'] }}"
+                            {% if product['selectable'] and (not request.method == 'POST' or product['id']|string in selected_product_ids) %}checked{% endif %}
+                            {% if not product['selectable'] %}disabled{% endif %}>
+                        <span class="cook-product-copy">
+                            <strong>{{ product['name'] }}</strong>
+                            <small>{{ product['quantity'] }} {{ product['unit'] or 'ед.' }}</small>
+                            {% if product['days_left'] is not none and product['days_left'] < 0 %}
+                            <small class="cook-product-status">Срок истёк</small>
+                            {% elif product['quantity'] is not none and product['quantity'] <= 0 %}
+                            <small class="cook-product-status">Нет в наличии</small>
+                            {% endif %}
+                        </span>
+                        <span class="cook-check" aria-hidden="true"></span>
+                    </label>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <p class="empty-state">В холодильнике пока нет продуктов. Добавь их на главной странице или укажи ниже.</p>
+                {% endif %}
+                <label class="cook-manual-field">
+                    <span>Добавить вручную</span>
+                    <textarea name="manual_products" rows="2" maxlength="1000" placeholder="Например: мука, молоко, яйца">{{ manual_names|join(', ') }}</textarea>
+                    <small>Разделяй ингредиенты запятыми или переносом строки. Ручной ввод учитывается как наличие, но его количество неизвестно.</small>
+                </label>
+            </section>
+
+            <section class="cook-refine-panel">
+                <header class="section-header"><div><p class="eyebrow">Уточнение</p><h2>Фильтры рецептов</h2></div></header>
+                <div class="cook-filter-grid">
+                    <label><span>Поиск</span><input type="search" name="q" value="{{ filters['q'] }}" placeholder="Название или ингредиент"></label>
+                    <label><span>Категория</span>
+                        <select name="category">
+                            <option value="">Все категории</option>
+                            {% for category in categories %}<option value="{{ category }}" {% if filters['category'] == category %}selected{% endif %}>{{ category }}</option>{% endfor %}
+                        </select>
+                    </label>
+                    <label><span>Готовность</span>
+                        <select name="availability">
+                            <option value="all" {% if filters['availability'] == 'all' %}selected{% endif %}>Все подходящие</option>
+                            <option value="ready" {% if filters['availability'] == 'ready' %}selected{% endif %}>Можно приготовить</option>
+                            <option value="almost" {% if filters['availability'] == 'almost' %}selected{% endif %}>Почти готовы</option>
+                            <option value="suggestions" {% if filters['availability'] == 'suggestions' %}selected{% endif %}>Другие варианты</option>
+                        </select>
+                    </label>
+                    <label><span>Время приготовления</span>
+                        <select name="time_limit">
+                            <option value="" {% if not filters['time_limit'] %}selected{% endif %}>Любое</option>
+                            <option value="30" {% if filters['time_limit'] == '30' %}selected{% endif %} {% if not timed_recipe_count %}disabled{% endif %}>До 30 минут</option>
+                            <option value="60" {% if filters['time_limit'] == '60' %}selected{% endif %} {% if not timed_recipe_count %}disabled{% endif %}>До 60 минут</option>
+                        </select>
+                    </label>
+                </div>
+                <p class="cook-filter-note">Категория импортированных рецептов предполагается по названию. Фильтр времени доступен, если в источнике есть поле «Время приготовления» или «Общее время» (сейчас таких рецептов: {{ timed_recipe_count }}).</p>
+                <button class="primary-action cook-submit" type="submit">Подобрать рецепты</button>
+            </section>
+        </form>
+
+        <section class="cook-results">
+            <header class="cook-results-heading">
+                <div><p class="eyebrow">Результаты</p><h2>Подходящие рецепты</h2></div>
+                <span>{{ total_results }} найдено</span>
+            </header>
+            {% if not has_selection %}
+            <p class="empty-state cook-empty">Выбери продукты или добавь ингредиенты вручную — тогда можно будет сравнить их с рецептами.</p>
+            {% elif not total_results %}
+            <p class="empty-state cook-empty">Подходящих совпадений не найдено. Попробуй выбрать другие продукты или убрать фильтры.</p>
+            {% else %}
+                {% for group_key, group_title, group_description in [
+                    ('ready', 'Можно приготовить', 'Количество и единицы измерения совпадают с рецептом.'),
+                    ('almost', 'Почти готовы', 'Не хватает не более двух ингредиентов или нужно уточнить количество.'),
+                    ('suggestions', 'Другие варианты', 'Рецепты с совпадающими продуктами и списком недостающего.')
+                ] %}
+                    {% if groups[group_key] %}
+                    <section class="cook-result-group cook-result-{{ group_key }}">
+                        <header><div><h3>{{ group_title }}</h3><p>{{ group_description }}</p></div><span>{{ result_counts[group_key] }}</span></header>
+                        <div class="cook-recipe-grid">
+                            {% for recipe in groups[group_key] %}
+                            <article class="cook-recipe-card">
+                                <div class="cook-recipe-topline">
+                                    <span class="cook-category">{{ recipe['category'] }}</span>
+                                    {% if recipe['time_minutes'] %}<span>{{ recipe['time_minutes'] }} мин</span>{% else %}<span>Время не указано</span>{% endif %}
+                                </div>
+                                <h4>{{ recipe['title'] }}</h4>
+                                <div class="cook-score">
+                                    <div><strong>{{ recipe['match_percent'] }}%</strong><span>совпадение по продуктам</span></div>
+                                    <progress max="100" value="{{ recipe['match_percent'] }}">{{ recipe['match_percent'] }}%</progress>
+                                    <small>Количество проверено: {{ recipe['verified_count'] }} из {{ recipe['total_count'] }}</small>
+                                </div>
+                                {% if recipe['missing_items'] %}
+                                <div class="cook-missing">
+                                    <strong>Не хватает</strong>
+                                    <ul>
+                                        {% for item in recipe['missing_items'] %}
+                                        <li>{{ item['name'] }}{% if item['shortage'] is not none %}<span> — {{ item['shortage'] }} {{ item['unit'] }}</span>{% endif %}</li>
+                                        {% endfor %}
+                                    </ul>
+                                </div>
+                                {% endif %}
+                                {% if recipe['uncertain_items'] %}
+                                <div class="cook-uncertain"><strong>Проверь количество</strong><span>{% for item in recipe['uncertain_items'] %}{{ item['name'] }}{% if not loop.last %}, {% endif %}{% endfor %}</span></div>
+                                {% endif %}
+                                {% if recipe['expiring_matches'] %}<p class="cook-expiring">{{ recipe['expiring_matches'] }} совпавших продуктов скоро истекают</p>{% endif %}
+                                <a class="secondary-action" href="{{ url_for('recipe_match_detail', source=recipe['source'], recipe_id=recipe['id'], product_ids=selected_product_ids|list, manual=manual_names) }}">Подробнее о рецепте</a>
+                            </article>
+                            {% endfor %}
+                        </div>
+                    </section>
+                    {% endif %}
+                {% endfor %}
+            {% endif %}
+        </section>
+    </main>
+</div>
+<nav class="mobile-nav" aria-label="Мобильная навигация">
+    <a href="{{ url_for('home') }}"><svg viewBox="0 0 24 24"><path d="M3 11 12 4l9 7M5 10v10h14V10"/></svg><span>Главная</span></a>
+    <a href="{{ url_for('recipes_page') }}"><svg viewBox="0 0 24 24"><path d="M7 3h10v18H7zM10 7h4M10 11h4"/></svg><span>Рецепты</span></a>
+    <a class="active" href="{{ url_for('what_to_cook') }}"><svg viewBox="0 0 24 24"><path d="M4 20h16M6 17c0-5 3-9 6-12 3 3 6 7 6 12"/></svg><span>Подбор</span></a>
+    <a href="{{ url_for('analytics') }}"><svg viewBox="0 0 24 24"><path d="M4 19V8M10 19V5M16 19v-7M22 19H2"/></svg><span>План</span></a>
+</nav>
+</body>
+</html>

@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Вход — ТунХрум</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='tunhrum.css') }}">
+</head>
+<body class="auth-page">
+    <img src="{{ url_for('static', filename='images/register-decoration.png') }}" alt="" class="register-decoration">
+
+    <main class="fridge-stage">
+        <div class="fridge-composition">
+            <div class="fridge-side-shadow" aria-hidden="true"></div>
+            <article class="fridge-shell" aria-label="Холодильник ТунХрум">
+                <div class="fridge-top-seam" aria-hidden="true"></div>
+                <div class="fridge-top-panel" aria-hidden="true">
+                    <span class="top-control">
+                        <span class="control-screen"></span>
+                        <span class="control-mark"></span>
+                    </span>
+                    <span class="top-line top-line-left"></span>
+                    <span class="top-line top-line-right"></span>
+                </div>
+                <div class="fridge-door">
+                    <div class="fridge-door-inner" aria-hidden="true"></div>
+                    <div class="fridge-door-sheen" aria-hidden="true"></div>
+                    <div class="fridge-magnet magnet-tomato" aria-hidden="true"></div>
+                    <div class="fridge-magnet magnet-leaf" aria-hidden="true"></div>
+                    <div class="fridge-magnet magnet-apple" aria-hidden="true"></div>
+                    <section class="auth-card" aria-label="Форма входа">
+                        <header class="auth-heading">
+                            <h1>ТунХрум</h1>
+                            <p>Твой персональный холодильник</p>
+                        </header>
+                        {% for category, message in get_flashed_messages(with_categories=true) %}
+                            <p class="flash {{ category }}">{{ message }}</p>
+                        {% endfor %}
+                        <form method="post">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <div class="auth-field">
+                                <label for="email">
+                                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6.5h18v12H3z"/><path d="m4 7 8 6 8-6"/></svg>
+                                    Электронная почта
+                                </label>
+                                <input id="email" type="email" name="email" autocomplete="email" value="{{ request.form.get('email', '') }}" placeholder="name@example.com" required>
+                            </div>
+                            <div class="auth-field">
+                                <label for="password">
+                                    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15" r="1"/></svg>
+                                    Пароль
+                                </label>
+                                <input id="password" type="password" name="password" autocomplete="current-password" placeholder="Введите пароль" required>
+                            </div>
+                            <button type="submit">Войти</button>
+                        </form>
+                        <div class="auth-divider" aria-hidden="true">
+                            <span></span>
+                            <svg viewBox="0 0 24 24"><path d="M12 20C10 13 15 7 20 5c1 6-2 12-8 15Z"/><path d="M12 20c-4-2-6-6-5-11 5 1 8 5 5 11Z"/></svg>
+                            <span></span>
+                        </div>
+                        <p class="auth-switch">Нет аккаунта? <a href="{{ url_for('register') }}">Зарегистрироваться</a></p>
+                    </section>
+                </div>
+                <div class="fridge-handle" aria-hidden="true">
+                    <span class="handle-mount handle-mount-top"></span>
+                    <span class="handle-bar"></span>
+                    <span class="handle-mount handle-mount-bottom"></span>
+                </div>
+            </article>
+        </div>
+    </main>
+
+    <aside class="kitchen-right" aria-hidden="true">
+        <div class="fridge-note">
+            <span class="note-pin"></span>
+            <strong>Готовить</strong>
+            <span>с любовью</span>
+            <span class="whisk" aria-hidden="true"></span>
+        </div>
+        <div class="apple-bowl">
+            <span class="apple apple-one"></span>
+            <span class="apple apple-two"></span>
+            <div class="bowl"></div>
+        </div>
+    </aside>
+</body>
+</html>

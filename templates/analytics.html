@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>План питания — ТунХрум</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='tunhrum.css') }}">
+    <script src="{{ url_for('static', filename='navigation.js') }}" defer></script>
+</head>
+<body class="app-shell">
+<div class="app-layout">
+<aside class="app-sidebar">
+    <a class="brand" href="{{ url_for('home') }}"><span class="brand-mark">T</span><span>ТунХрум</span></a>
+    <nav class="app-nav" aria-label="Основная навигация">
+        <a href="{{ url_for('home') }}"><svg viewBox="0 0 24 24"><path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10M9 20v-6h6v6"/></svg><span>Главная</span></a>
+        <a href="{{ url_for('recipes_page') }}"><svg viewBox="0 0 24 24"><path d="M7 3h10v18H7z"/><path d="M10 7h4M10 11h4M10 15h4"/></svg><span>Рецепты</span></a>
+        <a href="{{ url_for('what_to_cook') }}"><svg viewBox="0 0 24 24"><path d="M4 20h16M6 17c0-5 3-9 6-12 3 3 6 7 6 12"/><path d="M12 5v12"/></svg><span>Что приготовить</span></a>
+        <a href="{{ url_for('home') }}#fridge-storage"><svg viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="3"/><path d="M4 10h16M15 6v1M15 13v3"/></svg><span>Продукты</span></a>
+        <a class="active" href="{{ url_for('analytics') }}"><svg viewBox="0 0 24 24"><path d="M4 19V8M10 19V5M16 19v-7M22 19H2"/></svg><span>План питания</span></a>
+        <a href="{{ url_for('home') }}#shopping"><svg viewBox="0 0 24 24"><path d="M3 5h2l2 10h10l2-7H6"/></svg><span>Покупки</span></a>
+        <a href="{{ url_for('home') }}#inventory"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 9h18M8 9v11"/></svg><span>Инвентарь</span></a>
+    </nav>
+    <div class="sidebar-account"><span class="account-avatar">{{ session.get('user_email', '')[:1]|upper }}</span><div><strong>Аккаунт</strong><small>{{ session.get('user_email') }}</small></div><form action="{{ url_for('logout') }}" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="icon-button" type="submit" aria-label="Выйти"><svg viewBox="0 0 24 24"><path d="M10 4H4v16h6M14 8l4 4-4 4M18 12H9"/></svg></button></form></div>
+</aside>
+<main class="app-main analytics-page">
+    <header class="page-header">
+        <div><p class="eyebrow">Умный помощник</p><h1>План питания</h1><p>Анализ запасов и рецептов на ближайшее время.</p></div>
+        <a class="primary-action" href="{{ url_for('what_to_cook') }}">Подобрать блюдо</a>
+    </header>
+    <section class="dashboard-grid analytics-cards">
+        <article class="stat-card stat-green"><div class="stat-icon"><svg viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="3"/><path d="M4 10h16"/></svg></div><div><span>Всего продуктов</span><strong>{{ total_products }}</strong></div></article>
+        <article class="stat-card stat-yellow"><div class="stat-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div><div><span>Истекает за 3 дня</span><strong>{{ expiring_products|length }}</strong></div></article>
+        <article class="stat-card stat-peach"><div class="stat-icon"><svg viewBox="0 0 24 24"><path d="M12 3 4 20h16L12 3Z"/><path d="M12 9v5M12 17v1"/></svg></div><div><span>Просрочено</span><strong>{{ expired_products|length }}</strong></div></article>
+        <article class="stat-card stat-blue"><div class="stat-icon"><svg viewBox="0 0 24 24"><path d="M8 3v5M12 3v5M16 3v5M6 8h12v3a6 6 0 0 1-12 0V8Z"/></svg></div><div><span>Можно приготовить</span><strong>{{ cookable_recipes|length }}</strong></div></article>
+    </section>
+    <section class="meal-plan-panel">
+        <header class="section-header">
+            <div><p class="eyebrow">Расписание</p><h2>Запланированные блюда</h2></div>
+            <a href="{{ url_for('what_to_cook') }}">Выбрать рецепт</a>
+        </header>
+        {% if meal_plan_items %}
+        <div class="meal-plan-list">
+            {% for item in meal_plan_items %}
+            <article class="meal-plan-item">
+                <div class="meal-plan-date"><strong>{{ item["planned_for"] }}</strong><span>{{ meal_type_labels.get(item["meal_type"], "Приём пищи") }}</span></div>
+                <strong class="meal-plan-title">{{ item["recipe_title"] }}</strong>
+                <form method="post" action="{{ url_for('delete_meal_plan_item', item_id=item['id']) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button class="icon-button danger" type="submit" aria-label="Удалить из плана" title="Удалить из плана"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M8 7l1 13h6l1-13"/></svg></button>
+                </form>
+            </article>
+            {% endfor %}
+        </div>
+        {% else %}
+        <p class="empty-state">Пока нет запланированных блюд. Подбери рецепт и добавь его в план.</p>
+        {% endif %}
+    </section>
+    <section class="analytics-layout">
+        <article class="analytics-section">
+            <header class="section-header"><div><p class="eyebrow">Сейчас</p><h2>Можно приготовить</h2></div></header>
+            {% if cookable_recipes %}<div class="analytics-list">{% for recipe in cookable_recipes %}<div><span class="status-dot green"></span><strong>{{ recipe["name"] }}</strong><small>{{ recipe["category"] or "Другое" }}</small></div>{% endfor %}</div>{% else %}<p class="empty-state">Нет полностью подходящих рецептов</p>{% endif %}
+        </article>
+        <article class="analytics-section">
+            <header class="section-header"><div><p class="eyebrow">Контроль срока</p><h2>Скоро испортится</h2></div></header>
+            {% if expiring_products %}<div class="analytics-list">{% for product in expiring_products %}<div><span class="status-dot yellow"></span><strong>{{ product["nazvanie"] }}</strong><small>{{ product["kolichestvo"] }} {{ product["meraizmerenia"] }}</small></div>{% endfor %}</div>{% else %}<p class="empty-state">Ничего не истекает в ближайшие три дня</p>{% endif %}
+        </article>
+        <article class="analytics-section">
+            <header class="section-header"><div><p class="eyebrow">Просрочка</p><h2>Требуют внимания</h2></div></header>
+            {% if expired_products %}<div class="analytics-list">{% for product in expired_products %}<div><span class="status-dot red"></span><strong>{{ product["nazvanie"] }}</strong><small>{{ product["srok_godn"] }}</small></div>{% endfor %}</div>{% else %}<p class="empty-state">Просроченных продуктов нет</p>{% endif %}
+        </article>
+        <article class="analytics-section">
+            <header class="section-header"><div><p class="eyebrow">Подборка</p><h2>Рецепты почти готовы</h2></div></header>
+            {% if almost_ready_recipes %}<div class="analytics-list">{% for recipe in almost_ready_recipes %}<div><span class="status-dot blue"></span><strong>{{ recipe["name"] }}</strong><small>{{ recipe["match_percent"] }}% совпадение{% if recipe["missing_ingredients"] %}; не хватает {{ recipe["missing_ingredients"]|length }}{% endif %}</small></div>{% endfor %}</div>{% else %}<p class="empty-state">Нет подходящих рецептов</p>{% endif %}
+        </article>
+    </section>
+</main>
+</div>
+<nav class="mobile-nav" aria-label="Мобильная навигация">
+    <a href="{{ url_for('home') }}"><svg viewBox="0 0 24 24"><path d="M3 11 12 4l9 7M5 10v10h14V10"/></svg><span>Главная</span></a>
+    <a href="{{ url_for('recipes_page') }}"><svg viewBox="0 0 24 24"><path d="M7 3h10v18H7zM10 7h4M10 11h4"/></svg><span>Рецепты</span></a>
+    <a href="{{ url_for('what_to_cook') }}"><svg viewBox="0 0 24 24"><path d="M4 20h16M6 17c0-5 3-9 6-12 3 3 6 7 6 12"/></svg><span>Подбор</span></a>
+    <a class="active" href="{{ url_for('analytics') }}"><svg viewBox="0 0 24 24"><path d="M4 19V8M10 19V5M16 19v-7M22 19H2"/></svg><span>План</span></a>
+    <a href="{{ url_for('home') }}#shopping"><svg viewBox="0 0 24 24"><path d="M3 5h2l2 10h10l2-7H6"/></svg><span>Покупки</span></a>
+</nav>
+</body>
+</html>
